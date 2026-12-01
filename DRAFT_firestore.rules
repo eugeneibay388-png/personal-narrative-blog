@@ -1,0 +1,110 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'eugeneibay388@gmail.com'
+      );
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['authorUid', 'authorName', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['authorUid', 'authorName', 'message', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 600
+        && data.status == 'published'
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidReactionVote(data, voteId) {
+      return data.keys().hasAll(['topicId', 'authorUid', 'createdAt'])
+        && data.keys().hasOnly(['topicId', 'authorUid', 'createdAt'])
+        && data.topicId in ['johnson', 'swap', 'memorable']
+        && isValidId(data.authorUid)
+        && voteId == data.topicId + '_' + request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    // Shared Public Comments
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId) && existing().status == 'published';
+      allow list: if existing().status == 'published';
+
+      allow create: if isVerifiedUser()
+        && isValidId(commentId)
+        && isValidComment(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && !('updatedAt' in incoming());
+
+      allow update: if isVerifiedUser()
+        && isValidId(commentId)
+        && isValidComment(incoming())
+        && (existing().authorUid == request.auth.uid || isAdmin())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().status == existing().status
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'message', 'updatedAt']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(commentId)
+        && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    // Shared Reaction Votes (1 per verified user per topic)
+    match /reactionVotes/{voteId} {
+      allow get: if isValidId(voteId) && existing().topicId in ['johnson', 'swap', 'memorable'];
+      allow list: if existing().topicId in ['johnson', 'swap', 'memorable'];
+
+      allow create: if isVerifiedUser()
+        && isValidId(voteId)
+        && isValidReactionVote(incoming(), voteId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(voteId)
+        && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    // Admin Registry (read-only for self/admin, no client writes)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

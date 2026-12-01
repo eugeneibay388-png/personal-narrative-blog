@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "Comment": {
+      "title": "Comment",
+      "description": "A public reader note or comment posted on Eugene D. Ibay's personal narrative blog.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the comment author.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display name chosen by the reader.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "message": {
+          "type": "string",
+          "description": "Reader reflection or comment text.",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "description": "Publication visibility state.",
+          "enum": ["published"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the comment was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the comment was last edited."
+        }
+      },
+      "required": ["authorUid", "authorName", "message", "status", "createdAt"]
+    },
+    "ReactionVote": {
+      "title": "ReactionVote",
+      "description": "A single reader's reaction vote for one of the narrative turning-point topics.",
+      "type": "object",
+      "properties": {
+        "topicId": {
+          "type": "string",
+          "description": "Identifier of the reaction topic.",
+          "enum": ["johnson", "swap", "memorable"]
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the voter.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the vote was recorded."
+        }
+      },
+      "required": ["topicId", "authorUid", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Trusted administrator record for blog moderation.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address.",
+          "maxLength": 120
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/comments/{commentId}": {
+      "schema": "#/entities/Comment",
+      "description": "Shared public visitor notes and comments on the narrative."
+    },
+    "/reactionVotes/{voteId}": {
+      "schema": "#/entities/ReactionVote",
+      "description": "Per-user reaction votes keyed deterministically as {topicId}_{uid}."
+    },
+    "/admins/{adminId}": {
+      "schema": "#/entities/Admin",
+      "description": "Administrator registry for comment moderation."
+    }
+  }
+}

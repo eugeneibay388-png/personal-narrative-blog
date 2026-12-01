@@ -11,6 +11,7 @@ import {SquadLineup} from './components/SquadLineup';
 import {MatchLog} from './components/MatchLog';
 import {AuthorContact} from './components/AuthorContact';
 import {LightboxModal} from './components/LightboxModal';
+import {ErrorBoundary} from './components/ErrorBoundary';
 
 interface InspectedImage {
   src: string;
@@ -51,7 +52,9 @@ export default function App() {
 
         <MatchLog />
 
-        <AuthorContact />
+        <ErrorBoundary>
+          <AuthorContact />
+        </ErrorBoundary>
       </main>
 
       <footer className="border-t border-zinc-200 bg-white py-8">
